@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tutor</title>
+  <meta name="description" content="Share your screen and get a rundown of your assignment plus step-by-step tutoring help.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">✎</span>
+      <h1>Tutor</h1>
+    </div>
+    <button id="settingsBtn" class="btn ghost" type="button" aria-haspopup="dialog">Settings</button>
+  </header>
+
+  <main class="layout">
+    <section class="panel screen-panel" aria-label="Your screen">
+      <div class="panel-head">
+        <h2>Your screen</h2>
+        <span id="shareStatus" class="pill">Not sharing</span>
+      </div>
+
+      <div class="stage" id="stage">
+        <video id="preview" autoplay muted playsinline hidden></video>
+        <img id="stillPreview" alt="Uploaded screenshot" hidden>
+        <div class="stage-empty" id="stageEmpty">
+          <p><strong>Share the tab or window with your assignment.</strong></p>
+          <p class="muted">Tutor looks at a snapshot when you ask, explains what the assignment wants, and walks you through it. It can't click or type anything for you.</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="shareBtn" class="btn primary" type="button">Share screen</button>
+        <button id="stopBtn" class="btn" type="button" hidden>Stop sharing</button>
+        <label class="btn" for="uploadInput" id="uploadLabel">Upload screenshot</label>
+        <input id="uploadInput" type="file" accept="image/*" hidden>
+      </div>
+
+      <button id="analyzeBtn" class="btn accent wide" type="button" disabled>Explain what's on my screen</button>
+      <p class="hint muted">Tip: you can also paste a screenshot with Ctrl+V / ⌘V.</p>
+    </section>
+
+    <section class="panel chat-panel" aria-label="Tutor chat">
+      <div class="panel-head">
+        <h2>Tutor</h2>
+        <button id="clearBtn" class="btn ghost small" type="button">New session</button>
+      </div>
+
+      <div id="messages" class="messages" aria-live="polite">
+        <div class="msg assistant intro">
+          <p>Hi! Here's how this works:</p>
+          <ol>
+            <li>Add your Groq API key in <strong>Settings</strong> (it stays in this browser).</li>
+            <li>Share your screen, or upload a screenshot.</li>
+            <li>Press <strong>Explain what's on my screen</strong> for a rundown and a step-by-step plan.</li>
+            <li>Ask follow-up questions any time. I'll help you understand it so you can do the work yourself.</li>
+          </ol>
+        </div>
+      </div>
+
+      <form id="chatForm" class="composer">
+        <label class="snap-toggle">
+          <input type="checkbox" id="attachSnap">
+          <span>Include a fresh snapshot</span>
+        </label>
+        <div class="composer-row">
+          <textarea id="chatInput" rows="2" placeholder="Ask a follow-up, e.g. &quot;I don't get step 2&quot; or &quot;check my reasoning&quot;" aria-label="Message"></textarea>
+          <button id="sendBtn" class="btn primary" type="submit">Send</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <dialog id="settingsDialog" aria-labelledby="settingsTitle">
+    <form method="dialog" id="settingsForm">
+      <h2 id="settingsTitle">Settings</h2>
+
+      <label class="field">
+        <span>Groq API key</span>
+        <input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="gsk_…">
+        <small class="muted">Get one at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>. It's saved only in this browser's local storage and sent only to Groq. Don't save it on a shared computer.</small>
+      </label>
+
+      <label class="field">
+        <span>Model</span>
+        <input id="modelInput" type="text" spellcheck="false" list="modelList">
+        <datalist id="modelList">
+          <option value="qwen/qwen3.8-27b">
+        </datalist>
+        <small class="muted">Must be a Groq model that accepts images. Default: <code>qwen/qwen3.8-27b</code>.</small>
+      </label>
+
+      <label class="field">
+        <span>Grade level (optional)</span>
+        <input id="levelInput" type="text" placeholder="e.g. 8th grade, AP Chem, college">
+      </label>
+
+      <div class="dialog-actions">
+        <button type="button" id="forgetKeyBtn" class="btn ghost danger">Forget key</button>
+        <span class="spacer"></span>
+        <button value="cancel" class="btn" formnovalidate>Cancel</button>
+        <button value="save" id="saveSettingsBtn" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <canvas id="captureCanvas" hidden></canvas>
+  <script src="app.js"></script>
+</body>
+</html>
