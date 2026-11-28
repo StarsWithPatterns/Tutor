@@ -3,23 +3,23 @@
 A small static web app that looks at your schoolwork and tutors you through it.
 
 1. Share your screen (or upload / paste a screenshot).
-2. Press **Explain what's on my screen**. Tutor grabs one snapshot and sends it to a Groq vision model.
+2. Press **Explain what's on my screen**. Tutor grabs one snapshot and sends it to Google's Gemini.
 3. You get a rundown of the assignment, the key ideas, and a step-by-step plan, then you can ask follow-up questions.
 
 Tutor explains and guides. It is set up to help you understand and do the work yourself, not to hand over answers. A web page also can't click or type in your other tabs, so it never touches your assignment.
 
-## Your Groq API key
+## Your Google AI Studio API key
 
 GitHub Pages can't keep secrets, so there is no key in this repo. Each user pastes their own key in **Settings**:
 
-- Get a key at <https://console.groq.com/keys>.
-- The key is stored only in your browser's `localStorage` and is sent only to `api.groq.com`.
+- Get a key at <https://aistudio.google.com/apikey>.
+- The key is stored only in your browser's `localStorage` and is sent only to `generativelanguage.googleapis.com`.
 - Use **Forget key** in Settings on shared computers.
 - Never commit a key to this repository.
 
 ## Model
 
-Default: `qwen/qwen3.8-27b` (listed on [Groq's vision docs](https://console.groq.com/docs/vision)). You can change it in Settings to any Groq model that accepts images.
+Default: `gemini-3.8-flash` (from [Google's Gemini model list](https://ai.google.dev/gemini-api/docs/models)). `gemini-3.5-flash-lite` is a cheaper, faster option. You can change it in Settings to any Gemini model that accepts images.
 
 ## Deploying on GitHub Pages
 

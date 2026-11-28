@@ -56,7 +56,7 @@
         <div class="msg assistant intro">
           <p>Hi! Here's how this works:</p>
           <ol>
-            <li>Add your Groq API key in <strong>Settings</strong> (it stays in this browser).</li>
+            <li>Add your Google AI Studio API key in <strong>Settings</strong> (it stays in this browser).</li>
             <li>Share your screen, or upload a screenshot.</li>
             <li>Press <strong>Explain what's on my screen</strong> for a rundown and a step-by-step plan.</li>
             <li>Ask follow-up questions any time. I'll help you understand it so you can do the work yourself.</li>
@@ -82,18 +82,19 @@
       <h2 id="settingsTitle">Settings</h2>
 
       <label class="field">
-        <span>Groq API key</span>
-        <input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="gsk_…">
-        <small class="muted">Get one at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>. It's saved only in this browser's local storage and sent only to Groq. Don't save it on a shared computer.</small>
+        <span>Google AI Studio API key</span>
+        <input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
+        <small class="muted">Get one at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. It's saved only in this browser's local storage and sent only to Google. Don't save it on a shared computer.</small>
       </label>
 
       <label class="field">
         <span>Model</span>
         <input id="modelInput" type="text" spellcheck="false" list="modelList">
         <datalist id="modelList">
-          <option value="qwen/qwen3.8-27b">
+          <option value="gemini-3.8-flash">
+          <option value="gemini-3.5-flash-lite">
         </datalist>
-        <small class="muted">Must be a Groq model that accepts images. Default: <code>qwen/qwen3.8-27b</code>.</small>
+        <small class="muted">Must be a Gemini model that accepts images. Default: <code>gemini-3.8-flash</code>. Try <code>gemini-3.5-flash-lite</code> if you hit rate limits.</small>
       </label>
 
       <label class="field">

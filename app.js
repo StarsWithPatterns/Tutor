@@ -1,11 +1,12 @@
 (() => {
   'use strict';
 
-  const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-  const DEFAULT_MODEL = 'qwen/qwen3.8-27b';
+  const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+  const DEFAULT_MODEL = 'gemini-3.8-flash';
   const MAX_IMAGE_SIDE = 1600;       // downscale snapshots to keep requests small
   const MAX_HISTORY_MESSAGES = 20;   // text turns kept for follow-up context
-  const STORE = { key: 'tutor.groqKey', model: 'tutor.model', level: 'tutor.level' };
+  const STORE = { key: 'tutor.geminiKey', model: 'tutor.geminiModel', level: 'tutor.level' };
+  const OLD_KEYS = ['tutor.groqKey', 'tutor.model']; // from the Groq version; cleared on load
 
   const $ = (id) => document.getElementById(id);
   const els = {
@@ -245,11 +246,11 @@
     return uploadedImage;
   }
 
-  // ---------- Groq ----------
+  // ---------- Gemini (Google AI Studio) ----------
   async function askTutor(userText, { withSnap, label }) {
     const key = getKey();
     if (!key) {
-      addError('Add your Groq API key in Settings first.');
+      addError('Add your Google AI Studio API key in Settings first.');
       openSettings();
       return;
     }
@@ -270,22 +271,30 @@
     }
 
     // Only the newest turn carries an image; older turns are sent as text.
-    const userContent = image
-      ? [{ type: 'text', text: userText }, { type: 'image_url', image_url: { url: image } }]
-      : userText;
+    const newParts = [{ text: userText }];
+    if (image) {
+      const [, mimeType, data] = image.match(/^data:([^;]+);base64,(.*)$/) || [];
+      newParts.push({ inline_data: { mime_type: mimeType || 'image/jpeg', data } });
+    }
 
-    const messages = [
-      { role: 'system', content: systemPrompt() },
-      ...history.slice(-MAX_HISTORY_MESSAGES),
-      { role: 'user', content: userContent },
+    const contents = [
+      ...history.slice(-MAX_HISTORY_MESSAGES).map((m) => ({ role: m.role, parts: [{ text: m.content }] })),
+      { role: 'user', parts: newParts },
     ];
 
+    const url = `${GEMINI_BASE}/${encodeURIComponent(getModel())}:streamGenerateContent?alt=sse`;
+
     let full = '';
+    let blocked = '';
     try {
-      const res = await fetch(GROQ_URL, {
+      const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model: getModel(), messages, temperature: 0.4, max_completion_tokens: 2048, stream: true }),
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt() }] },
+          contents,
+          generationConfig: { temperature: 0.4 },
+        }),
       });
 
       if (!res.ok) throw new Error(await describeError(res));
@@ -302,36 +311,39 @@
         for (const line of lines) {
           const t = line.trim();
           if (!t.startsWith('data:')) continue;
-          const data = t.slice(5).trim();
-          if (data === '[DONE]') continue;
-          try {
-            const json = JSON.parse(data);
-            if (json.error) throw new Error(json.error.message || 'Groq returned an error.');
-            const delta = json.choices?.[0]?.delta?.content;
-            if (delta) {
-              full += delta;
-              const visible = stripThinking(full);
-              if (visible) {
-                reply.innerHTML = renderMarkdown(visible);
-                els.messages.scrollTop = els.messages.scrollHeight;
-              }
+          let json;
+          try { json = JSON.parse(t.slice(5).trim()); } catch { continue; }
+          if (json.error) throw new Error(json.error.message || 'Gemini returned an error.');
+          if (json.promptFeedback?.blockReason) blocked = json.promptFeedback.blockReason;
+          const cand = json.candidates?.[0];
+          if (cand?.finishReason === 'SAFETY' || cand?.finishReason === 'PROHIBITED_CONTENT') blocked = cand.finishReason;
+          // Skip "thought" parts from thinking models; show only the answer text.
+          const delta = (cand?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('');
+          if (delta) {
+            full += delta;
+            const visible = stripThinking(full);
+            if (visible) {
+              reply.innerHTML = renderMarkdown(visible);
+              els.messages.scrollTop = els.messages.scrollHeight;
             }
-          } catch (e) {
-            if (e instanceof SyntaxError) continue;
-            throw e;
           }
         }
       }
 
       const answer = stripThinking(full).trim();
-      if (!answer) throw new Error('The model returned an empty reply. Try again.');
+      if (!answer) {
+        throw new Error(blocked
+          ? `Gemini declined to answer (${blocked}). Try rephrasing or sharing a different part of the screen.`
+          : 'The model returned an empty reply. Try again.');
+      }
       reply.innerHTML = renderMarkdown(answer);
 
       const note = image ? `${label || userText}\n\n[A screenshot of my screen was attached to this message.]` : userText;
-      history.push({ role: 'user', content: note }, { role: 'assistant', content: answer });
+      history.push({ role: 'user', content: note }, { role: 'model', content: answer });
     } catch (err) {
       if (!stripThinking(full).trim()) reply.remove();
-      addError(err.message || String(err));
+      const msg = err instanceof TypeError ? 'Couldn\'t reach Google. Check your internet connection.' : (err.message || String(err));
+      addError(msg);
     } finally {
       setBusy(false);
       els.messages.scrollTop = els.messages.scrollHeight;
@@ -340,14 +352,23 @@
 
   async function describeError(res) {
     let msg = '';
-    try { msg = (await res.json())?.error?.message || ''; } catch { /* ignore */ }
-    if (res.status === 401) return 'Groq rejected the API key. Check it in Settings.';
-    if (res.status === 429) return 'Groq rate limit reached. Wait a moment and try again.';
-    if (res.status === 404 || /model/i.test(msg) && /not (found|exist)|decommission|access/i.test(msg)) {
+    let status = '';
+    try {
+      const err = (await res.json())?.error || {};
+      msg = err.message || '';
+      status = err.status || '';
+    } catch { /* ignore */ }
+    if (/api key/i.test(msg) || res.status === 401 || res.status === 403) {
+      return `Google rejected the API key${msg ? ` (${msg})` : ''}. Check it in Settings.`;
+    }
+    if (res.status === 429 || status === 'RESOURCE_EXHAUSTED') {
+      return 'Gemini rate limit or quota reached. Wait a minute and try again.';
+    }
+    if (res.status === 404 || /model/i.test(msg) && /not (found|supported)/i.test(msg)) {
       return `Model problem: ${msg || 'model not found'}. Check the model name in Settings.`;
     }
     if (res.status === 413) return 'The snapshot was too large. Try sharing a smaller window.';
-    return `Groq error ${res.status}${msg ? `: ${msg}` : ''}`;
+    return `Gemini error ${res.status}${msg ? `: ${msg}` : ''}`;
   }
 
   // ---------- settings ----------
@@ -411,6 +432,7 @@
     [...els.messages.querySelectorAll('.msg:not(.intro)')].forEach((n) => n.remove());
   });
 
+  OLD_KEYS.forEach((k) => store.set(k, ''));
   updateAnalyzeState();
   if (!getKey()) setTimeout(openSettings, 300);
 })();
